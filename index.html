@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>行動活性化チャットボット</title>
+
+<style>
+  body {
+    margin: 0;
+    font-family: "Segoe UI", sans-serif;
+    background: #eef2f7;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* チャット全体 */
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    box-sizing: border-box;
+    max-width: 600px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* メッセージ */
+  .msg {
+    max-width: 75%;
+    padding: 14px 16px;
+    margin: 12px 0;
+    border-radius: 18px;
+    font-size: 17px;
+    line-height: 1.5em;
+    word-wrap: break-word;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .bot {
+    background: #ffffff;
+    border: 1px solid #dde1e7;
+  }
+
+  .user {
+    background: #4fa3f7;
+    color: white;
+    margin-left: auto;
+    border-bottom-right-radius: 4px;
+  }
+
+  /* ボタン一覧 */
+  #buttons {
+    padding: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  #buttons button {
+    flex: 1 1 calc(50% - 10px);
+    padding: 14px;
+    font-size: 16px;
+    border-radius: 10px;
+    border: none;
+    background: #4fa3f7;
+    color: white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    transition: 0.2s;
+  }
+
+  #buttons button:active {
+    transform: scale(0.96);
+    opacity: 0.85;
+  }
+
+  /* 入力欄 */
+  #input-area {
+    display: flex;
+    padding: 12px;
+    background: #ffffff;
+    border-top: 1px solid #ddd;
+    max-width: 600px;
+    margin: 0 auto;
+    width: 100%;
+    box-shadow: 0 -2px 5px rgba(0,0,0,0.05);
+  }
+
+  #input {
+    flex: 1;
+    padding: 12px;
+    font-size: 16px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+  }
+
+  #send {
+    margin-left: 10px;
+    padding: 12px 18px;
+    font-size: 16px;
+    border: none;
+    background: #4fa3f7;
+    color: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    transition: 0.2s;
+  }
+
+  #send:active {
+    transform: scale(0.96);
+    opacity: 0.85;
+  }
+
+  @media (max-width: 400px) {
+    #buttons button {
+      flex: 1 1 100%;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="chat"></div>
+<div id="buttons"></div>
+
+<div id="input-area">
+  <input id="input" placeholder="メッセージを入力..." />
+  <button id="send">送信</button>
+</div>
+
+<script>
+// ------------------------------
+// 行動カテゴリ一覧
+// ------------------------------
+const actions_A = [
+  "服を選ぶ",
+  "服に着替える",
+  "洗顔・歯磨き",
+  "1分だけ笑顔の練習",
+  "カバンの整理",
+  "部屋の明かりをつける",
+  "カーテンを開ける",
+  "窓を開けて空気の入れ替えをする"
+];
+
+const actions_B = [
+  "窓を開けて外の空気を吸う",
+  "玄関まで歩く",
+  "靴を履いてみる",
+  "家の前に出る",
+  "1分だけ散歩する",
+  "ゴミ出しする"
+];
+
+const actions_C = [
+  "作業所の必要な物を1つ準備する",
+  "名札やメモ帳をカバンに入れる",
+  "今日のスケジュールを見る",
+  "行けたらの仮スケジュールを見る",
+  "不安を３つ書き出す"
+];
+
+// ------------------------------
+// 変数
+// ------------------------------
+let lastMood = "";
+let lastReason = "";
+let selectedCategory = "";
+let selectedAction = "";
+let lastResult = "";
+
+// ------------------------------
+// ユーティリティ
+// ------------------------------
+function addMessage(text, sender="bot") {
+  const chat = document.getElementById("chat");
+  const div = document.createElement("div");
+  div.className = "msg " + sender;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function showButtons(options) {
+  const buttonsDiv = document.getElementById("buttons");
+  buttonsDiv.innerHTML = "";
+
+  options.forEach(opt => {
+    const btn = document.createElement("button");
+    btn.textContent = opt.label;
+    btn.onclick = () => {
+      addMessage(opt.label, "user");
+      buttonsDiv.innerHTML = "";
+      opt.onSelect();
+    };
+    buttonsDiv.appendChild(btn);
+  });
+}
+
+// ------------------------------
+// カテゴリ選択
+// ------------------------------
+function chooseCategory() {
+  addMessage("どんな方向性の行動がよさそう？");
+
+  showButtons([
+    { label: "A：家の中の準備行動", onSelect: () => selectActionFromCategory("A") },
+    { label: "B：小さい外出ステップ", onSelect: () => selectActionFromCategory("B") },
+    { label: "C：作業所に関係する行動", onSelect: () => selectActionFromCategory("C") },
+    { label: "D：今日は休む", onSelect: () => finishRest() }
+  ]);
+}
+
+// ------------------------------
+// カテゴリから行動表示
+// ------------------------------
+function selectActionFromCategory(category) {
+  selectedCategory = category;
+
+  let list = [];
+  if (category === "A") list = actions_A;
+  if (category === "B") list = actions_B;
+  if (category === "C") list = actions_C;
+
+  addMessage("やってみる行動を選んでね");
+
+  showButtons(
+    list.map(action => ({
+      label: action,
+      onSelect: () => {
+        selectedAction = action;
+        askFeedback();
+      }
+    }))
+  );
+}
+
+// ------------------------------
+// 休む
+// ------------------------------
+function finishRest() {
+  addMessage("うん、今日は休んでも大丈夫。また話そうね。");
+  showSaveButton();
+}
+
+// ------------------------------
+// フィードバック
+// ------------------------------
+function askFeedback() {
+  addMessage("できたね。どんな感じ？");
+
+  showButtons([
+    { label: "① 少し上向いた", onSelect: () => finish("少し上向いた") },
+    { label: "② 変わらない", onSelect: () => finish("変わらない") },
+    { label: "③ しんどい", onSelect: () => finish("しんどい") }
+  ]);
+}
+
+// ------------------------------
+// 完了
+// ------------------------------
+function finish(result) {
+  lastResult = result;
+
+  addMessage(`ありがとう。「${result}」と感じたんだね。`);
+  addMessage("今日の小さな一歩、しっかり記録しておくね。");
+
+  showSaveButton();
+}
+
+// ------------------------------
+// ログ保存
+// ------------------------------
+function showSaveButton() {
+  showButtons([
+    { label: "📁 ログを保存する", onSelect: () => saveLog() }
+  ]);
+}
+
+function saveLog() {
+  const log = {
+    timestamp: new Date().toLocaleString(),
+    mood: lastMood,
+    reason: lastReason,
+    category: selectedCategory,
+    action: selectedAction,
+    result: lastResult
+  };
+
+  const blob = new Blob([JSON.stringify(log, null, 2)], {
+    type: "application/json"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "action_log.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ------------------------------
+// 初回メッセージ
+// ------------------------------
+addMessage("こんにちは！今日はどんな気分ですか？", "bot");
+
+// ------------------------------
+// 入力処理（気分 → 原因 → カテゴリ）
+// ------------------------------
+document.getElementById("send").onclick = () => {
+  const text = document.getElementById("input").value;
+  if (!text) return;
+
+  addMessage(text, "user");
+  document.getElementById("input").value = "";
+
+  // 気分入力
+  if (lastMood === "") {
+    lastMood = text;
+    addMessage("なるほど、「" + text + "」なんだね。");
+    addMessage("その感覚は、どれからきていると思う？");
+
+    showButtons([
+      { label: "① 体", onSelect: () => { lastReason = "体"; chooseCategory(); } },
+      { label: "② 気持ち", onSelect: () => { lastReason = "気持ち"; chooseCategory(); } },
+      { label: "③ 環境", onSelect: () => { lastReason = "環境"; chooseCategory(); } }
+    ]);
+  }
+};
+</script>
+
+</body>
+</html>

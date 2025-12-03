@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>行動ログ一覧</title>
+
+<style>
+  body {
+    font-family: "Segoe UI", sans-serif;
+    background: #eef2f7;
+    margin: 0;
+    padding: 20px;
+  }
+
+  h1 {
+    text-align: center;
+    color: #333;
+  }
+
+  #file-input {
+    margin: 20px 0;
+    display: block;
+  }
+
+  table {
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  }
+
+  th, td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+  }
+
+  th {
+    background: #4fa3f7;
+    color: white;
+  }
+
+  tr:hover {
+    background: #f1f7ff;
+  }
+
+</style>
+</head>
+
+<body>
+
+<h1>行動ログ一覧</h1>
+
+<input type="file" id="file-input" multiple accept=".json">
+
+<table id="log-table">
+  <thead>
+    <tr>
+      <th>日時</th>
+      <th>気分</th>
+      <th>理由</th>
+      <th>行動</th>
+      <th>結果</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<script>
+document.getElementById("file-input").addEventListener("change", function(event) {
+  const files = event.target.files;
+  const tbody = document.querySelector("#log-table tbody");
+
+  tbody.innerHTML = ""; // 表の初期化
+
+  Array.from(files).forEach(file => {
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+      try {
+        const log = JSON.parse(e.target.result);
+
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${log.timestamp}</td>
+          <td>${log.mood}</td>
+          <td>${log.reason}</td>
+          <td>${log.action}</td>
+          <td>${log.result}</td>
+        `;
+
+        tbody.appendChild(row);
+
+      } catch (err) {
+        alert(file.name + " は正しいJSON形式ではありません。");
+      }
+    };
+
+    reader.readAsText(file);
+  });
+});
+</script>
+
+</body>
+</html>
